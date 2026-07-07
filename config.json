@@ -1,0 +1,7 @@
+{
+    "min_word_count_per_chunk" : 100,
+    "max_word_count_per_chunk" : 500,
+    "database_path" : "articles.db",
+    "articles_directory" : "articles",
+    "embedding_model_name" : "sentence-transformers/all-MiniLM-L6-v2"
+}
