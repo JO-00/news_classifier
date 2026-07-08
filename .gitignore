@@ -1,0 +1,4 @@
+__pycache__/
+articles.db
+articles/
+load_cache/*.pkl
