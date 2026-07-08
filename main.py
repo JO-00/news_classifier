@@ -1,6 +1,7 @@
 from data_structures import *
 from load_cache.cache import load_clusters
-from Synthesize.BipartiteGraph.bipartite_graph import build_bipartite_graph
+from Synthesize.extract_clusters import detect_macro_clusters
+from Synthesize import topic_labeling
 
 
 
@@ -30,20 +31,16 @@ if debug == "YES":
     visualize_clusters(hdbscan_clusters)
     
 
-graph = build_bipartite_graph(
+macro_clusters  = detect_macro_clusters(
     hdbscan_clusters,
     bow_clusters
 )
 
+labels = topic_labeling.label_clusters(macro_clusters)
+print(labels)
 
-for u, v, data in graph.edges(data=True):
-    print(
-        u,
-        "<-->",
-        v,
-        "weight=",
-        data["weight"]
-    )
+
+
 
 
 
