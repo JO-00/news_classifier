@@ -1,9 +1,8 @@
-from data_structures import Chunk
+from data_structures import Chunk , Cluster
 
 from rank_bm25 import BM25Okapi
 import networkx as nx
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
-
+from Synthesize.extract_clusters import build_entity_profile
 
 import spacy
 import numpy as np
@@ -108,30 +107,44 @@ def visualize_graph(graph,chunks):
 def cluster_chunks(
     chunks: list[Chunk],
     similarity_threshold: float = 0.35
-) -> dict[int, list[Chunk]]:
+) -> list[Cluster]:
 
     if not chunks:
-        return {}
+        return []
 
-    # Prepare corpus
     documents = [
         tokenize(chunk.chunk_text)
         for chunk in chunks
     ]
 
-    graph = build_similarity_graph(chunks , documents , similarity_threshold)
-    #TO DEBUG visualize_graph(graph,chunks)
+    graph = build_similarity_graph(
+        chunks,
+        documents,
+        similarity_threshold
+    )
 
-    
-
-    # Connected components
-    clusters = {}
+    result = []
 
     for cluster_id, component in enumerate(nx.connected_components(graph)):
 
-        clusters[cluster_id] = [
+        cluster_chunks = [
             chunks[idx]
             for idx in component
         ]
 
-    return clusters
+        centroid = np.mean(
+            [chunk.chunk_embedding for chunk in cluster_chunks],
+            axis=0
+        ).tolist()
+
+        result.append(
+            Cluster(
+                id=cluster_id,
+                centroid_embedding=centroid,
+                chunks=cluster_chunks,
+                entity_profile=build_entity_profile(cluster_chunks),
+                label=None
+            )
+        )
+
+    return result

@@ -60,4 +60,20 @@ class Chunk(BaseModel):
         if v[0] >= v[1]:
             raise ValueError('Start position must be less than end position')
         return v
+    
+    def __hash__(self):
+        return hash(tuple(self.chunk_embedding))
+
+
+
+
+class Cluster(BaseModel):
+    id : int
+    centroid_embedding : list[float]
+    chunks : list[Chunk]
+    entity_profile : dict[str , dict [str , float]] #example {"ORG" : {"openAI" : 0.35 , "Microsoft" : 0.1} , "..." : {...}}
+    label : Optional[str]
+    change_ratio : Optional[float] = 0
+
+
 

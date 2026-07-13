@@ -1,12 +1,12 @@
 import networkx as nx
 
-from data_structures import Chunk
+from data_structures import Chunk , Cluster
 from Synthesize.BipartiteGraph import helper
 
 #EXPOSED API
 def build_bipartite_graph(
-    hdbscan_clusters: dict[int, list[Chunk]],
-    bow_clusters: dict[int, list[Chunk]]
+    hdbscan_clusters: list[Cluster],
+    bow_clusters: list[Cluster]
 ):
     """
     Builds a weighted bipartite graph between HDBSCAN and BOW clusters.
@@ -39,22 +39,22 @@ def build_bipartite_graph(
 #INTERNAL
 def add_cluster_nodes(
     graph: nx.Graph,
-    hdbscan_clusters: dict[int, list[Chunk]],
-    bow_clusters: dict[int, list[Chunk]]
+    hdbscan_clusters: list[Cluster],
+    bow_clusters: list[Cluster]
 ):
     
     #   adds HDBSCAN and BOW clusters as separate node types cuz bipartite graph
     
 
-    for cluster_id in hdbscan_clusters:
+    for cluster in hdbscan_clusters:
         graph.add_node(
-            ("hdb", cluster_id),
+            ("hdb", cluster.id),
             cluster_type="hdbscan"
         )
 
-    for cluster_id in bow_clusters:
+    for cluster in bow_clusters:
         graph.add_node(
-            ("bow", cluster_id),
+            ("bow", cluster.id),
             cluster_type="bow"
         )
 

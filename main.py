@@ -1,43 +1,37 @@
 from data_structures import *
 from load_cache.cache import load_clusters
-from Synthesize.extract_clusters import detect_macro_clusters
-from Synthesize import topic_labeling
+
+
+debug = "YES" #input("Would you like to see the clusters [YES/NO] = ")
+
+
+hdbscan_clusters, bow_clusters, agg_clusters= load_clusters()
 
 
 
-debug = input("Would you like to see the clusters [YES/NO] = ")
-refresh = input("Would you like to load clusters from cache for speed [YES/NO] = ") == "YES"
-
-
-hdbscan_clusters, bow_clusters = load_clusters(refresh = refresh)
-
-
-
-def visualize_clusters(clusters):
-    for cluster_id , chunks in clusters.items():
-        print(cluster_id, len(chunks))
-        print("\n==========")
-        print("CLUSTER", cluster_id)
-        for i,chunk in enumerate(chunks):
-            print(
-            f"Article {chunk.article_id}\nChunk {chunk.chunk_id}:\nChunk words {len(chunk.chunk_text.split(' '))} : \n",
-            chunk.chunk_text[:500].replace("\n", " ")
-        )
-
-if debug == "YES":
-    print("\n\n\nBOW CLUSTERS\n\n\n")
-    visualize_clusters(bow_clusters)
-    print("\n\n\nHDBSCAN CLUSTERS\n\n\n")
-    visualize_clusters(hdbscan_clusters)
+def visualize_clusters(clusters : list[Cluster]) -> str:
+    output = ""
+    for cluster in clusters:
+        output += f"\n\n=======\nCLUSTER {cluster.id}\nlabel : {cluster.label}\n=======\ncentroid_embedding = {cluster.centroid_embedding}\n"
+        for chunk in cluster.chunks :
+            output += f"chunk {chunk.chunk_id}\n{chunk.chunk_text}"
+        output += f"\n\n=======\nNER entities for cluster\n=======\n\n{cluster.entity_profile}"
+    return output
     
 
-macro_clusters  = detect_macro_clusters(
-    hdbscan_clusters,
-    bow_clusters
-)
+STATE = "level2"
 
-labels = topic_labeling.label_clusters(macro_clusters)
-print(labels)
+if debug == "YES":
+    
+    with open(f"bow_{STATE}_output.txt", "wb") as f:
+        f.write(visualize_clusters(bow_clusters).encode())
+
+    with open(f"hdb_{STATE}_output.txt", "wb") as f:
+        f.write(visualize_clusters(hdbscan_clusters).encode())
+
+    with open(f"agg_{STATE}_output.txt", "wb") as f:
+        f.write(visualize_clusters(agg_clusters).encode())
+
 
 
 

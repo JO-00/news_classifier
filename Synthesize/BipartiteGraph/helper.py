@@ -1,12 +1,12 @@
-from data_structures import Chunk
+from data_structures import Chunk , Cluster
 import networkx as nx
 import numpy as np
 
 
 def add_jaccard_edges(
     graph: nx.Graph,
-    hdbscan_clusters: dict[int, list[Chunk]],
-    bow_clusters: dict[int, list[Chunk]],
+    hdbscan_clusters: list[Cluster],
+    bow_clusters: list[Cluster],
     percentile: float = 75
 ):
     """
@@ -30,13 +30,13 @@ def add_jaccard_edges(
     # Store all possible edges first
     candidate_edges = []
 
-    for hdb_id, hdb_chunks in hdbscan_clusters.items():
+    for hdb_cluster in hdbscan_clusters:
 
-        hdb_set = chunks_to_set(hdb_chunks)
+        hdb_set = chunks_to_set(hdb_cluster.chunks)
 
-        for bow_id, bow_chunks in bow_clusters.items():
+        for bow_cluster in bow_clusters:
 
-            bow_set = chunks_to_set(bow_chunks)
+            bow_set = chunks_to_set(bow_cluster.chunks)
 
             score = jaccard_similarity(
                 hdb_set,
@@ -46,8 +46,8 @@ def add_jaccard_edges(
             if score > 0:
                 candidate_edges.append(
                     (
-                        ("hdb", hdb_id),
-                        ("bow", bow_id),
+                        ("hdb", hdb_cluster.id),
+                        ("bow", bow_cluster.id),
                         score
                     )
                 )
