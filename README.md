@@ -177,3 +177,17 @@ These labels are later used during downstream synthesis and retrieval tasks.
 └── README.md
 
 ```
+
+
+### How to run
+```bash
+cd news/
+uvicorn server:app --reload --port 8000
+```
+go to another terminal
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+then go to `http://localhost:5173/`

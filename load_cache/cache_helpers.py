@@ -40,7 +40,8 @@ def get_bucket_of_chunks():
 
     # Extraction + core corpus
     articles, chunks = fetch_chunks()
-
+    if not chunks:
+        return []
     bucket_of_chunks = build_core_corpus(
         chunks,
         articles

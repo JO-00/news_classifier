@@ -35,7 +35,9 @@ def add_to_waiting_queue(chunk: Chunk, group_of_clusters: list[Cluster]):
     threshold = 0.25 * np.median(
         [len(group.chunks) for group in group_of_clusters]
     )
-
+    print("QUEUE SERVICE")
+    print(len(queue))
+    print(threshold)
     if len(queue) > threshold:
         queue = trigger_global_reclustering(
             queue,

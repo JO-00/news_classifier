@@ -142,8 +142,7 @@ def fetch_chunks() -> tuple[
     articles = fetch_articles()
     if len(articles) == 0:
         print("No new articles seen")
-        exit(0)
-    
+        return {},{}
     article_chunks = {} # article_id mapped to a list of Chunk objects
     all_chunks = []
     total_chunks = 0

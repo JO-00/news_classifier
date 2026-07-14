@@ -91,7 +91,6 @@ def fetch_articles() -> Dict[int, Article]:
     con.close()
 
     print(f"\nLoaded {len(articles)} new articles")
-
     return articles
 
 

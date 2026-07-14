@@ -1,0 +1,75 @@
+{
+  "totalArticles": 240,
+  "totalChunks": 1840,
+  "tracks": {
+    "bm25": [
+      {
+        "id": 101,
+        "label": "Generative AI Foundations",
+        "chunkCount": 14,
+        "mapAnchor": { "x": 35, "y": 28 },
+        "topEntities": ["OpenAI", "Microsoft", "GPT-4o"],
+        "entity_profile": {
+          "ORG": { "OpenAI": 0.85, "Microsoft": 0.42 },
+          "PRODUCT": { "GPT-4o": 0.91 }
+        },
+        "chunks": [
+          { "chunk_id": 1001, "article_id": 45, "chunk_text": "Large language models leverage transformer layers to calculate attention maps across deep vector embeddings natively.", "position": [34, 27] },
+          { "chunk_id": 1002, "article_id": 45, "chunk_text": "Microsoft's capital deployment into data center infrastructure targets high-density compute nodes specialized for inference scaling.", "position": [36, 29] }
+        ]
+      },
+      {
+        "id": 102,
+        "label": "Quantum Computing Implementations",
+        "chunkCount": 8,
+        "mapAnchor": { "x": 75, "y": 62 },
+        "topEntities": ["IBM", "Osprey", "NVIDIA"],
+        "entity_profile": {
+          "ORG": { "IBM": 0.76, "NVIDIA": 0.31 },
+          "PRODUCT": { "Osprey": 0.65 }
+        },
+        "chunks": [
+          { "chunk_id": 2001, "article_id": 89, "chunk_text": "Superconducting qubits require dilution refrigerators running near absolute zero to maintain coherent superposition states.", "position": [74, 61] },
+          { "chunk_id": 2002, "article_id": 91, "chunk_text": "Error-corrected logical quantum gates were benchmarked utilizing topological surface codes running on low-latency FPGA controllers.", "position": [76, 63] }
+        ]
+      }
+    ],
+    "hdbscan": [
+      {
+        "id": 201,
+        "label": "High-Density LLM Hardware",
+        "chunkCount": 19,
+        "mapAnchor": { "x": 42, "y": 45 },
+        "topEntities": ["NVIDIA", "H100", "TSMC"],
+        "entity_profile": {
+          "ORG": { "NVIDIA": 0.95, "TSMC": 0.62 },
+          "PRODUCT": { "H100": 0.88 }
+        },
+        "chunks": [
+          { "chunk_id": 3001, "article_id": 12, "chunk_text": "Tensor Core hardware scheduling optimizes multi-precision matrix multiplication pipelines for localized FP8 quantization configurations.", "position": [41, 44] }
+        ]
+      }
+    ],
+    "aggregate": [
+      {
+        "id": 301,
+        "label": "Consolidated Hardware & Compute Core",
+        "chunkCount": 33,
+        "mapAnchor": { "x": 50, "y": 50 },
+        "topEntities": ["NVIDIA", "IBM", "H100"],
+        "entity_profile": {
+          "ORG": { "NVIDIA": 0.72, "IBM": 0.45 },
+          "PRODUCT": { "H100": 0.51 }
+        },
+        "chunks": [
+          { "chunk_id": 3001, "article_id": 12, "chunk_text": "Hardware optimization sub-processes bridge the mathematical gap between quantum architecture models and matrix array calculations.", "position": [50, 49] }
+        ]
+      }
+    ]
+  },
+  "stabilityCurves": {
+    "bm25": [0.35, 0.48, 0.62, 0.71, 0.78, 0.82, 0.85, 0.89],
+    "hdbscan": [0.20, 0.38, 0.45, 0.58, 0.69, 0.72, 0.81, 0.84],
+    "aggregate": [0.45, 0.55, 0.68, 0.76, 0.82, 0.88, 0.91, 0.94]
+  }
+}
