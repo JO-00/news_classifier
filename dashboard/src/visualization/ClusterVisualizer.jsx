@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 
 const getSeededOffset = (seed) => {
   const x = Math.sin(seed) * 10000;
@@ -7,6 +7,12 @@ const getSeededOffset = (seed) => {
 
 export default function ClusterVisualizer({ activeTrack, clusters, selectedCluster, onSelectCluster }) {
   const [hoveredCluster, setHoveredCluster] = useState(null);
+  const [clusterOffsets, setClusterOffsets] = useState({});
+  const [draggingCluster, setDraggingCluster] = useState(null);
+  const [dragStart, setDragStart] = useState(null);
+  const [svgDimensions, setSvgDimensions] = useState({ width: 100, height: 100 });
+  const svgRef = useRef(null);
+  const containerRef = useRef(null);
 
   const trackThemes = {
     bm25: { active: 'fill-cyan-400 stroke-cyan-300', passive: 'fill-cyan-500 stroke-cyan-600' },
@@ -15,6 +21,23 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
   };
 
   const currentTheme = trackThemes[activeTrack] || trackThemes.bm25;
+
+  // Update SVG dimensions on resize
+  useEffect(() => {
+    const updateDimensions = () => {
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        setSvgDimensions({
+          width: rect.width || 100,
+          height: rect.height || 100
+        });
+      }
+    };
+    
+    updateDimensions();
+    window.addEventListener('resize', updateDimensions);
+    return () => window.removeEventListener('resize', updateDimensions);
+  }, []);
 
   // 🧮 STEP 1: READ BOUNDS AND MAP DATA IN REAL-TIME
   const extractedPoints = clusters.map((cluster) => {
@@ -35,24 +58,118 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
   const xSpan = maxX - minX || 1;
   const ySpan = maxY - minY || 1;
 
+  // Helper to get SVG viewBox coordinates from mouse event
+  const getSVGCoordinates = (e) => {
+    const svgElement = svgRef.current;
+    if (!svgElement) return null;
+    
+    try {
+      // Use SVG's built-in coordinate mapping
+      const rect = svgElement.getBoundingClientRect();
+      const pt = svgElement.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      
+      // Convert screen coordinates to viewBox coordinates
+      const svgP = pt.matrixTransform(svgElement.getScreenCTM().inverse());
+      
+      return {
+        x: Math.max(0, Math.min(100, svgP.x)),
+        y: Math.max(0, Math.min(100, svgP.y))
+      };
+    } catch (err) {
+      // Fallback: manual calculation
+      const rect = svgElement.getBoundingClientRect();
+      const scaleX = 100 / rect.width;
+      const scaleY = 100 / rect.height;
+      return {
+        x: Math.max(0, Math.min(100, (e.clientX - rect.left) * scaleX)),
+        y: Math.max(0, Math.min(100, (e.clientY - rect.top) * scaleY))
+      };
+    }
+  };
+
+  // 🖱️ DRAG HANDLERS
+  const handleMouseDown = (e, cluster) => {
+    e.stopPropagation();
+    const coords = getSVGCoordinates(e);
+    if (!coords) return;
+    
+    setDraggingCluster(cluster);
+    setDragStart({ 
+      x: coords.x, 
+      y: coords.y,
+      initialOffset: clusterOffsets[cluster.id] || { x: 0, y: 0 }
+    });
+  };
+
+  const handleMouseMove = (e) => {
+    if (!draggingCluster || !dragStart) return;
+    
+    const coords = getSVGCoordinates(e);
+    if (!coords) return;
+    
+    // Calculate how much the mouse has moved in viewBox coordinates
+    const dx = coords.x - dragStart.x;
+    const dy = coords.y - dragStart.y;
+    
+    // Update offset based on initial offset + movement
+    setClusterOffsets(prev => ({
+      ...prev,
+      [draggingCluster.id]: {
+        x: dragStart.initialOffset.x + dx,
+        y: dragStart.initialOffset.y + dy
+      }
+    }));
+  };
+
+  const handleMouseUp = () => {
+    setDraggingCluster(null);
+    setDragStart(null);
+  };
+
+  const handleMouseLeave = () => {
+    if (draggingCluster) {
+      setDraggingCluster(null);
+      setDragStart(null);
+    }
+  };
+
   return (
-    <div className="relative w-full h-80 bg-slate-950 rounded-xl border border-slate-800 p-4 overflow-hidden flex flex-col justify-between flex-shrink-0">
+    <div 
+      ref={containerRef}
+      className="relative w-full bg-slate-950 rounded-xl border border-slate-800 overflow-hidden flex flex-col"
+      style={{ height: '280px' }}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseLeave}
+    >
       
       {/* FLOATING HOVER TOOLTIP */}
-      <div className="absolute top-3 left-3 z-10 pointer-events-none min-h-[42px]">
-        {hoveredCluster ? (
+      <div className="absolute top-2 left-2 z-10 pointer-events-none min-h-[36px]">
+        {hoveredCluster && !draggingCluster ? (
           <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700 px-3 py-1.5 rounded-lg shadow-xl max-w-xs">
             <p className="text-xs font-black text-white truncate">🧩 {hoveredCluster.label || `Cluster #${hoveredCluster.id}`}</p>
           </div>
+        ) : draggingCluster ? (
+          <div className="bg-slate-900/95 backdrop-blur-md border border-cyan-500 px-3 py-1.5 rounded-lg shadow-xl max-w-xs">
+            <p className="text-xs font-black text-cyan-400">🔄 Dragging {draggingCluster.label || `Cluster #${draggingCluster.id}`}</p>
+          </div>
         ) : (
-          <span className="text-[10px] font-mono uppercase tracking-widest bg-slate-900 border border-slate-800 text-slate-400 px-2 py-1 rounded">
-            Normalized Spatial Canvas ({activeTrack})
+          <span className="text-[9px] font-mono uppercase tracking-widest bg-slate-900 border border-slate-800 text-slate-400 px-2 py-1 rounded">
+            Spatial Canvas ({activeTrack})
           </span>
         )}
       </div>
 
       {/* SVG Canvas Workspace */}
-      <svg viewBox="0 0 100 100" className="w-full h-full max-h-60 mt-6 select-none overflow-visible">
+      <svg 
+        ref={svgRef}
+        viewBox="0 0 100 100" 
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-full select-none"
+        style={{ touchAction: 'none' }}
+      >
         {clusters.map((cluster, cIdx) => {
           // 🧠 STEP 2: APPLY FORMULA MATRIX CONSTRAINTS
           const match = extractedPoints.find(p => p.id === cluster.id);
@@ -70,10 +187,17 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
             finalY = 50 + Math.sin(angle) * 30;
           }
 
-          const anchor = { x: finalX, y: finalY };
+          // Apply drag offset if this cluster is being dragged
+          const offset = clusterOffsets[cluster.id] || { x: 0, y: 0 };
+          const anchor = { 
+            x: finalX + offset.x, 
+            y: finalY + offset.y 
+          };
+          
           const isSelected = selectedCluster?.id === cluster.id;
           const isHovered = hoveredCluster?.id === cluster.id;
-          const isDimmed = (selectedCluster || hoveredCluster) && !isSelected && !isHovered;
+          const isDragging = draggingCluster?.id === cluster.id;
+          const isDimmed = (selectedCluster || hoveredCluster || draggingCluster) && !isSelected && !isHovered && !isDragging;
 
           const actualChunkCount = cluster.chunks ? cluster.chunks.length : 0;
           const visibleDotsCount = Math.max(4, Math.min(actualChunkCount, 12));
@@ -91,19 +215,28 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
           return (
             <g
               key={cluster.id}
-              className="cursor-pointer"
-              onMouseEnter={() => setHoveredCluster(cluster)}
-              onMouseLeave={() => setHoveredCluster(null)}
-              onClick={() => onSelectCluster(cluster)}
+              className="cursor-grab active:cursor-grabbing"
+              onMouseEnter={() => !draggingCluster && setHoveredCluster(cluster)}
+              onMouseLeave={() => !draggingCluster && setHoveredCluster(null)}
+              onMouseDown={(e) => handleMouseDown(e, cluster)}
+              onClick={(e) => {
+                // Only trigger click if it wasn't a drag
+                if (!draggingCluster) {
+                  onSelectCluster(cluster);
+                }
+              }}
             >
-              <circle cx={anchor.x} cy={anchor.y} r="10" className="fill-transparent stroke-none pointer-events-auto" />
+              {/* Larger hit area for easier dragging */}
+              <circle cx={anchor.x} cy={anchor.y} r="14" className="fill-transparent stroke-none pointer-events-auto" />
 
               <circle
                 cx={anchor.x}
                 cy={anchor.y}
                 r="8"
                 className={`fill-none stroke-dashed stroke-[0.5] transition-all duration-300 pointer-events-none ${
-                  isSelected ? 'stroke-white opacity-100' : isHovered ? 'stroke-slate-200 opacity-90' : 'stroke-cyan-500/80 opacity-100'
+                  isSelected ? 'stroke-white opacity-100' : 
+                  isHovered || isDragging ? 'stroke-slate-200 opacity-90' : 
+                  'stroke-cyan-500/80 opacity-100'
                 }`}
               />
 
@@ -112,11 +245,13 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
                   key={node.id}
                   cx={node.x}
                   cy={node.y}
-                  r={isSelected ? 2.2 : isHovered ? 1.8 : 1.5}
-                  fillOpacity={isSelected || isHovered ? 1.0 : isDimmed ? 0.2 : 0.8}
-                  strokeOpacity={isSelected || isHovered ? 1.0 : isDimmed ? 0.1 : 0.6}
+                  r={isSelected ? 2.2 : isHovered || isDragging ? 2.0 : 1.5}
+                  fillOpacity={isSelected || isHovered || isDragging ? 1.0 : isDimmed ? 0.2 : 0.8}
+                  strokeOpacity={isSelected || isHovered || isDragging ? 1.0 : isDimmed ? 0.1 : 0.6}
                   className={`transition-all duration-150 pointer-events-none ${
-                    isSelected ? 'fill-white stroke-white' : isHovered ? 'fill-white stroke-white' : currentTheme.passive
+                    isSelected ? 'fill-white stroke-white' : 
+                    isHovered || isDragging ? 'fill-white stroke-white' : 
+                    currentTheme.passive
                   }`}
                 />
               ))}
@@ -125,8 +260,9 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
         })}
       </svg>
 
-      <div className="text-center text-[9px] text-slate-500 mt-1">
-        📌 Click a spatial cloud to select and deep inspect
+      <div className="text-center text-[8px] text-slate-500 py-1 flex justify-center gap-4 border-t border-slate-800/50 flex-shrink-0">
+        <span>📌 Click to select</span>
+        <span>🔄 Drag to reposition</span>
       </div>
     </div>
   );
