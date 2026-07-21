@@ -1,7 +1,6 @@
 import pickle, os
 from Introduce_chunks import new_chunks
 from load_cache import cache_helpers
-from data_structures import Cluster 
 
 
 
@@ -22,8 +21,6 @@ def load_clusters(defined: bool = False, **kwargs):
         **kwargs: Should contain 'HDBSCAN', 'BOW', and 'AGG' cluster objects
     """
     if defined:
-        print("I AM DEFINED")
-        # Extract clusters from kwargs
         hdbscan_clusters = kwargs.get('HDBSCAN')
         bow_clusters = kwargs.get('BOW')
         agg_clusters = kwargs.get('AGG')
@@ -43,7 +40,6 @@ def load_clusters(defined: bool = False, **kwargs):
         
         return hdbscan_clusters, bow_clusters, agg_clusters
     
-    print("I AINT DEFINED")
     if (
         os.path.exists(HDBSCAN_CACHE_FILE) 
         and os.path.exists(BOW_CACHE_FILE) 

@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+pydantic
+python-multipart
+sentence-transformers
+numpy
+scikit-learn
+hdbscan
+rank_bm25
+PyPDF2
+python-docx
+networkx
+regex
+spacy

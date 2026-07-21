@@ -25,6 +25,7 @@ NER_WHITELIST = {
     "FAC",
     "NORP"
 }
+
 nlp = spacy.load("en_core_web_lg")
 
 def normalize_entity(text: str) -> str:

@@ -7,7 +7,7 @@ from Synthesize.extract_clusters import build_entity_profile
 import spacy
 import numpy as np
 
-nlp = spacy.load("en_core_web_sm")
+nlp = spacy.load("en_core_web_lg")
 NER_WHITELIST = {"PERSON","ORG","GPE","LOC","PRODUCT","EVENT","WORK_OF_ART","LAW","FAC","NORP"}
 
 def tokenize(text: str) -> list[str]:

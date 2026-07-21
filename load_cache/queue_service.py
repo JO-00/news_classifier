@@ -12,6 +12,11 @@ def update_cache(algorithm : str , group_of_clusters : list[Cluster]) :
     with open(f"load_cache/{algorithm}_clusters.pkl","wb") as f:
         pickle.dump(group_of_clusters, f)
 
+def get_queue():
+    if os.path.exists(WAITING_QUEUE_FILE):
+        with open(WAITING_QUEUE_FILE, "rb") as f:
+            return pickle.load(f)
+    return []
 
 
 
@@ -27,11 +32,7 @@ def add_to_waiting_queue(chunk: Chunk, threshold: float) -> bool:
         True if queue needs emptying (threshold reached), False otherwise
     """
     # Load existing queue
-    if os.path.exists(WAITING_QUEUE_FILE):
-        with open(WAITING_QUEUE_FILE, "rb") as f:
-            queue = pickle.load(f)
-    else:
-        queue = []
+    queue = get_queue()
 
     # Add chunk directly (no duplicate check needed)
     queue.append({

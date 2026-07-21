@@ -2,10 +2,16 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from data_structures import Chunk, Cluster
 from typing import List
-import random
 from pathlib import Path
 from load_cache import cache
-import main_helpers
+import main_helpers,spacy
+
+try:
+    nlp = spacy.load("en_core_web_lg")
+except OSError:
+    print("📥 Model not found, downloading...")
+    spacy.cli.download("en_core_web_lg")
+    nlp = spacy.load("en_core_web_lg")
 
 app = FastAPI(title="Semantic Vector Pipeline API")
 

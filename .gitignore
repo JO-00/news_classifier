@@ -3,3 +3,5 @@ articles.db
 articles/
 load_cache/*.pkl
 dashboard/node_modules/
+TechnicalReport.md
+logs/
