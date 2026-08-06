@@ -1,26 +1,23 @@
-from data_structures import Cluster , Chunk
+from data_structures import Cluster , Chunk, Entity, Post
 import pickle,datetime,numpy as np,os
-from load_cache.cache_helpers import trigger_global_reclustering
+from load_cache import cache_helpers
 
 
-WAITING_QUEUE_FILE = "load_cache/waiting_queue.pkl"
+#WAITING_QUEUE_FILE = "load_cache/waiting_queue.pkl"
+BASE_PATH=f"./load_cache/data"
 
 
 
-def update_cache(algorithm : str , group_of_clusters : list[Cluster]) :
+def update_cache(algorithm : str , group_of_clusters : list[Cluster], entity : Entity) :
     assert algorithm in ["HDBSCAN" , "BOW", "AGG"]
-    with open(f"load_cache/{algorithm}_clusters.pkl","wb") as f:
+    with open(f"{BASE_PATH}/{entity.name}/{algorithm.lower()}.pkl","wb") as f:
         pickle.dump(group_of_clusters, f)
 
-def get_queue():
-    if os.path.exists(WAITING_QUEUE_FILE):
-        with open(WAITING_QUEUE_FILE, "rb") as f:
-            return pickle.load(f)
-    return []
 
 
 
-def add_to_waiting_queue(chunk: Chunk, threshold: float) -> bool:
+
+def add_to_waiting_queue(chunk: Chunk | Post, threshold: float, entity : Entity) -> bool:
     """
     Add chunk to global waiting queue.
     
@@ -32,7 +29,9 @@ def add_to_waiting_queue(chunk: Chunk, threshold: float) -> bool:
         True if queue needs emptying (threshold reached), False otherwise
     """
     # Load existing queue
-    queue = get_queue()
+    queue = cache_helpers.get_queue(entity)
+    if chunk in [item["chunk"] for item in queue]:
+        return True
 
     # Add chunk directly (no duplicate check needed)
     queue.append({
@@ -43,7 +42,9 @@ def add_to_waiting_queue(chunk: Chunk, threshold: float) -> bool:
     print(f"QUEUE SERVICE: {len(queue)} chunks in queue, threshold = {threshold}")
     
     # Save queue
-    with open(WAITING_QUEUE_FILE, "wb") as f:
+    if not os.path.exists(f"{BASE_PATH}/{entity.name}"):
+        os.mkdir(f"{BASE_PATH}/{entity.name}")
+    with open(f"{BASE_PATH}/{entity.name}/queue.pkl", "wb") as f:
         pickle.dump(queue, f)
     
     # Check if threshold reached
@@ -56,27 +57,27 @@ def add_to_waiting_queue(chunk: Chunk, threshold: float) -> bool:
 
 
 
-def get_waiting_chunks() -> list[Chunk]:
+def get_waiting_chunks(entity : Entity) -> list[Chunk]:
     """
     Get all waiting chunks from the queue file.
     
     Returns:
         List of chunks in the waiting queue
     """
-    if os.path.exists(WAITING_QUEUE_FILE):
-        with open(WAITING_QUEUE_FILE, "rb") as f:
+    if os.path.exists(f"{BASE_PATH}/{entity.name}/queue.pkl"):
+        with open(f"{BASE_PATH}/{entity.name}/queue.pkl", "rb") as f:
             queue = pickle.load(f)
             return [item["chunk"] for item in queue]
     return []
 
 
 
-def clear_waiting_queue() -> None:
+def clear_waiting_queue(entity : Entity) -> None:
     """
     Clear the waiting queue file.
     """
-    if os.path.exists(WAITING_QUEUE_FILE):
-        os.remove(WAITING_QUEUE_FILE)
+    if os.path.exists(f"{BASE_PATH}/{entity.name}/queue.pkl"):
+        os.remove(f"{BASE_PATH}/{entity.name}/queue.pkl")
 
 
 

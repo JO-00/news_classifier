@@ -5,7 +5,7 @@ const getSeededOffset = (seed) => {
   return x - Math.floor(x);
 };
 
-export default function ClusterVisualizer({ activeTrack, clusters, selectedCluster, onSelectCluster }) {
+export default function ClusterVisualizer({ activeTrack, clusters, selectedCluster, onSelectCluster, viewMode = 'global' }) {
   const [hoveredCluster, setHoveredCluster] = useState(null);
   const [clusterOffsets, setClusterOffsets] = useState({});
   const [draggingCluster, setDraggingCluster] = useState(null);
@@ -15,9 +15,18 @@ export default function ClusterVisualizer({ activeTrack, clusters, selectedClust
   const containerRef = useRef(null);
 
   const trackThemes = {
-    bm25: { active: 'fill-cyan-400 stroke-cyan-300', passive: 'fill-cyan-500 stroke-cyan-600' },
-    hdbscan: { active: 'fill-indigo-400 stroke-indigo-300', passive: 'fill-indigo-500 stroke-indigo-600' },
-    aggregate: { active: 'fill-emerald-400 stroke-emerald-300', passive: 'fill-emerald-500 stroke-emerald-600' }
+    bm25: { 
+      active: viewMode === 'global' ? 'fill-cyan-400 stroke-cyan-300' : 'fill-indigo-400 stroke-indigo-300',
+      passive: viewMode === 'global' ? 'fill-cyan-500 stroke-cyan-600' : 'fill-indigo-500 stroke-indigo-600' 
+    },
+    hdbscan: { 
+      active: viewMode === 'global' ? 'fill-indigo-400 stroke-indigo-300' : 'fill-purple-400 stroke-purple-300',
+      passive: viewMode === 'global' ? 'fill-indigo-500 stroke-indigo-600' : 'fill-purple-500 stroke-purple-600' 
+    },
+    aggregate: { 
+      active: viewMode === 'global' ? 'fill-emerald-400 stroke-emerald-300' : 'fill-pink-400 stroke-pink-300',
+      passive: viewMode === 'global' ? 'fill-emerald-500 stroke-emerald-600' : 'fill-pink-500 stroke-pink-600' 
+    }
   };
 
   const currentTheme = trackThemes[activeTrack] || trackThemes.bm25;

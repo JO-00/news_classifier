@@ -1,10 +1,13 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from data_structures import Chunk, Cluster
+from data_structures import *
 from typing import List
 from pathlib import Path
 from load_cache import cache
 import main_helpers,spacy
+from router import router , resolve_entity
+import load_cache.cache_helpers as cache_helpers
+from EntityService import load
 
 try:
     nlp = spacy.load("en_core_web_lg")
@@ -14,7 +17,7 @@ except OSError:
     nlp = spacy.load("en_core_web_lg")
 
 app = FastAPI(title="Semantic Vector Pipeline API")
-
+app.include_router(router)
 # 🔌 Enable CORS so your React frontend (port 5173 / 3000) can talk to your API
 app.add_middleware(
     CORSMiddleware,
@@ -26,14 +29,15 @@ app.add_middleware(
 
 
 
-hdbscan_clusters, bow_clusters, agg_clusters = cache.load_clusters(defined=False)
+hdbscan_clusters, bow_clusters, agg_clusters = cache.load_file_clusters(defined=False)
 
 
-cluster_storage = {
+clustered_files = {
     "bm25": bow_clusters,
     "hdbscan": hdbscan_clusters,
     "aggregate": agg_clusters
 }
+clustered_posts = cache.load_post_clusters([])
 
 
 
@@ -43,7 +47,7 @@ async def ingest_document(files: List[UploadFile] = File(...)):
     Ingest multiple documents in a single request.
     """
     global hdbscan_clusters, bow_clusters, agg_clusters
-    global cluster_storage
+    global clustered_files
     
     if not files:
         raise HTTPException(status_code=400, detail="No files provided")
@@ -71,18 +75,18 @@ async def ingest_document(files: List[UploadFile] = File(...)):
     
     # 2. NOW RECLUSTER ONCE with all new files
     if len(hdbscan_clusters) == 0:
-        hdbscan_clusters, bow_clusters, agg_clusters = cache.load_clusters(defined=False)
+        hdbscan_clusters, bow_clusters, agg_clusters = cache.load_file_clusters(defined=False)
     else:
-        hdbscan_clusters, bow_clusters, agg_clusters = cache.load_clusters(
+        hdbscan_clusters, bow_clusters, agg_clusters = cache.load_file_clusters(
             defined=True,
             HDBSCAN=hdbscan_clusters,
             BOW=bow_clusters,
             AGG=agg_clusters
         )
     
-    cluster_storage["bm25"] = bow_clusters
-    cluster_storage["hdbscan"] = hdbscan_clusters
-    cluster_storage["aggregate"] = agg_clusters
+    clustered_files["bm25"] = bow_clusters
+    clustered_files["hdbscan"] = hdbscan_clusters
+    clustered_files["aggregate"] = agg_clusters
     
     return {
         "status": "success",
@@ -98,19 +102,55 @@ async def ingest_document(files: List[UploadFile] = File(...)):
 
 @app.get("/api/v1/pipeline/tracks/{track_id}", response_model=List[Cluster])
 async def get_clusters_by_track(track_id: str):
-    global cluster_storage
+    global clustered_files
     
     """
     Retrieves high-level cluster aggregates for a specific clustering track (bm25 | hdbscan | aggregate).
     """
-    if track_id not in cluster_storage:
+    if track_id not in clustered_files:
         raise HTTPException(status_code=404, detail="Track ID not found in pipeline space.")
     
-    return cluster_storage[track_id]
+    return clustered_files[track_id]
 
 @app.get("/api/v1/pipeline/metrics/stability")
-async def get_stability_curves():
+async def get_stability_curves(entity : str):
     """
     Retrieves the 2D Coordinate List for the stability graph curves.
     """
-    return main_helpers.get_stability_curve()
+    return main_helpers.get_stability_curve(resolve_entity(entity))
+
+@app.get("/api/v1/entity/pipeline/tracks/{track_id}")
+def get_entity_clusters(entity: str, track_id: str):
+    """
+    Get entity-specific clusters for a given track (bm25, hdbscan, aggregate)
+    """
+    assert track_id in ("bm25", "hdbscan", "aggregate")
+    resolved_entity = resolve_entity(entity)
+    return cache_helpers.load_entity_clusters(resolved_entity, track_id)
+
+@app.get("/api/v1/entity/pipeline/overview")
+def get_entity_pipeline_overview(entity: str):
+    """
+    Get full pipeline overview for an entity including all cluster types
+    """
+    resolved_entity = resolve_entity(entity)
+    return cache_helpers.load_entity_pipeline_overview(resolved_entity)
+
+@app.post("/api/v1/control/scrape/{source_type}")
+def scrape_source(source_type: str):
+    """
+    Scrape all entities of a given source type.
+    """
+    try:
+        result = load.check_on_entities(source_type)
+        return {
+            "status": "success",
+            "source_type": source_type,
+            "profiles_scraped": result.get("profiles_scraped", []),
+            "articles_found": result.get("articles_found", 0)
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e)
+        }

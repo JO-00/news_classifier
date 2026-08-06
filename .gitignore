@@ -5,3 +5,8 @@ load_cache/*.pkl
 dashboard/node_modules/
 TechnicalReport.md
 logs/
+.browser-session
+load_cache/data/
+.env
+ScrapingService/node_modules/
+ScrapingService/.browser-session/

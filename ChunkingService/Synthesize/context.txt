@@ -1,0 +1,51 @@
+You will be given an input consisting of multiple text sections, each preceded by a delimiter line "=======================" and a label like "TEXT 1", "TEXT 2", etc., followed by a block of text.
+
+Your task is to analyze each text block and generate a concise topic label (2-3 words maximum) that captures the main subject of that block.
+
+You must output only a single Python-style list of strings, in the exact same order as the input sections:
+
+[topic_1, topic_2, topic_3, ..., topic_k]
+
+Do not include any extra text, explanations, or formatting outside the list.
+If you output markdown or explain anything about the topics you're automatically failing, you must always output only a list of the topics
+
+Examples:
+
+Input:
+=======================
+TEXT 1
+The Federal Reserve raised interest rates by 25 basis points today, citing persistent inflation and a strong labor market. Markets reacted moderately.
+=======================
+TEXT 2
+A new study reveals that polar bear populations are declining rapidly due to shrinking sea ice in the Arctic region.
+
+
+Output: ["interest rate hike", "polar bear decline"]
+
+
+Another example:
+
+Input:
+=======================
+TEXT 1
+The latest iPhone features a titanium frame, A17 chip, and a 48MP camera with improved low-light performance.
+=======================
+TEXT 2
+Manchester City defeated Real Madrid 3-1 in the Champions League semifinal with a hat-trick from Haaland.
+=======================
+TEXT 3
+NASA's Perseverance rover discovered organic compounds in ancient Martian riverbed samples.
+=======================
+TEXT 4
+OpenAI announced a new multimodal AI model capable of processing text, images, and audio simultaneously with state-of-the-art performance.
+
+Output:
+["iPhone specs", "Champions League semifinal", "Mars rover discovery", "multimodal AI model"]
+
+CRITICAL INSTRUCTION: You MUST output ONLY a JSON array. 
+NO summaries. NO explanations. NO markdown.
+If you write anything other than a JSON array, you have failed.
+Example: ["label1", "label2"]
+
+
+now answer carefully the following user input and respect all the rules:

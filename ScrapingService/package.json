@@ -1,0 +1,24 @@
+{
+  "name": "linkedin-scraper",
+  "version": "1.0.0",
+  "description": "LinkedIn post scraper (Puppeteer) with Postgres-backed watermark dedup.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/node": "^26.1.2",
+    "amqp": "^0.2.7",
+    "amqplib": "^2.0.1",
+    "dotenv": "^17.4.2",
+    "pg": "^8.12.0",
+    "process": "^0.11.10",
+    "puppeteer": "^22.15.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.23.9",
+    "typescript": "^5.9.3"
+  }
+}

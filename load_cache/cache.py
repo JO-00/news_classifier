@@ -1,18 +1,21 @@
 import pickle, os
-from Introduce_chunks import new_chunks
-from load_cache import cache_helpers
+from ChunkingService.Introduce_chunks import new_chunks
+from load_cache import cache_helpers , queue_service
+from ChunkingService.chunk_extractor import fetch_posts
+from data_structures import Entity , Source
+import EntityService.load as load
 
 
 
-HDBSCAN_CACHE_FILE = "load_cache/HDBSCAN_clusters.pkl"
-BOW_CACHE_FILE = "load_cache/BOW_clusters.pkl"
-AGG_CACHE_FILE ="load_cache/AGG_clusters.pkl"
+HDBSCAN_CACHE_FILE = "load_cache/clustered_files/HDBSCAN_clusters.pkl"
+BOW_CACHE_FILE = "load_cache/clustered_files/BOW_clusters.pkl"
+AGG_CACHE_FILE ="load_cache/clustered_files/AGG_clusters.pkl"
 
 
 
 
 #EXPOSED API
-def load_clusters(defined: bool = False, **kwargs):
+def load_file_clusters(defined: bool = False, **kwargs):
     """
     Load or update clusters with new chunks.
     
@@ -85,10 +88,57 @@ def load_clusters(defined: bool = False, **kwargs):
 
 
 
+#EXPOSEDAPI
+def load_post_clusters(entities: list[Entity] = None) -> dict[str, dict]:
+
+    result = {}
+    entities = entities or load.load_entities()
+
+    posts_by_entity = fetch_posts.get_buckets_of_posts(
+        fetch_posts.get_all_posts(),
+        entities
+    )
+
+    for entity, posts in posts_by_entity.items():
+
+        queue, hdbscan_clusters, bow_clusters, agg_clusters = (
+            cache_helpers.load_entity_state(entity)
+        )
+        posts = cache_helpers.remove_duplicates(
+            posts,
+            hdbscan_clusters,
+            bow_clusters,
+            agg_clusters,
+            queue
+        )
+
+        updated = new_chunks.guide_new_chunks(
+            posts,
+            entity,
+            HDBSCAN=hdbscan_clusters,
+            BOW=bow_clusters,
+            AGG=agg_clusters
+        )
+
+        updated["QUEUE"] = queue_service.get_waiting_chunks(entity)
+
+        cache_helpers.save_entity_state(
+            entity,
+            updated
+        )
+
+        result[entity.name] = {
+            "bm25": updated["BOW"],
+            "hdbscan": updated["HDBSCAN"],
+            "aggregate": updated["AGG"]
+        }
+
+    return result
 
 
-
-
-
-
+# this one for testing only
+if __name__ == '__main__' : 
+    def resolve_entity(entity: str) -> Entity:
+        return entity if isinstance(entity , Entity) else load.get_entity(entity)
+    load_post_clusters([resolve_entity('bill_gates')])
 

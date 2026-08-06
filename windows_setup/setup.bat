@@ -13,6 +13,9 @@ cd dashboard
 call npm install
 cd ..
 
+echo 🐋 bringing the images !!
+docker pull rabbitmq:3-management
+docker pull postgres:16-alpine
 echo.
 echo ✅ Setup complete!
 echo.

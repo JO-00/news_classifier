@@ -19,7 +19,7 @@ HDBSCAN_CACHE_FILE = "load_cache/HDBSCAN_clusters.pkl"
 BOW_CACHE_FILE = "load_cache/BOW_clusters.pkl"
 AGG_CACHE_FILE = "load_cache/AGG_clusters.pkl"
 
-def run_reclustering():
+def run_reclustering(entity):
     """Load existing clusters and waiting queue, then recluster all chunks."""
     print("="*60)
     print("🔄 CRON JOB: Starting periodic reclustering...")
@@ -70,7 +70,8 @@ def run_reclustering():
         new_hdbscan, new_bow, new_agg = trigger_global_reclustering(
             new_chunks=[],
             waiting_chunks=waiting_chunks,
-            all_cluster_groups=all_cluster_groups
+            all_cluster_groups=all_cluster_groups,
+            entity
         )
         
         # 4. Save updated clusters

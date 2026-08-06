@@ -12,3 +12,5 @@ python-docx
 networkx
 regex
 spacy
+psycopg2-binary
+pika

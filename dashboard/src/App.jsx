@@ -2,16 +2,17 @@ import React, { useState } from 'react';
 import Sidebar from './components/Sidebar';
 import { usePipeline } from './hooks/usePipeline';
 import AnalyticsDashboard from './features/TemporalAnalytics/AnalyticsDashboard';
-import ClusterVisualizer from './visualization/ClusterVisualizer';
 import IngestionDashboard from './features/Ingestion/IngestionDashboard';
 import TopicExplorerDashboard from './features/TopicExplorer/TopicExplorerDashboard';
+import EntityDashboard from './features/Entity/EntityDashboard';
+import EntityManagement from './features/Entity/EntityManagement'; // NEW
 
 export default function App() {
   const [currentView, setView] = useState('clusters');
-  const [activeTrack, setActiveTrack] = useState('bm25');
-  const [selectedCluster, setSelectedCluster] = useState(null);
+  const [viewMode, setViewMode] = useState('global');
+  const [entitySubView, setEntitySubView] = useState('overview');
 
-  const { tracks, stabilityCurves, loading, error } = usePipeline();
+  const { tracks, stabilityCurves, loading, error, entities, refetchEntities } = usePipeline();
 
   if (loading) {
     return (
@@ -32,43 +33,69 @@ export default function App() {
     );
   }
 
-  const currentClusters = tracks[activeTrack] || [];
-
   return (
     <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
-      <Sidebar currentView={currentView} setView={setView} />
+      <Sidebar 
+        currentView={currentView} 
+        setView={setView}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        entitySubView={entitySubView}
+        setEntitySubView={setEntitySubView}
+      />
 
       <main className="flex-1 p-8 flex flex-col overflow-hidden">
         <header className="mb-6 flex-shrink-0">
-          <h1 className="text-3xl font-black tracking-tight text-white">Pipeline Workspace</h1>
-          <p className="text-slate-400">System overview and multi-track topic diagnostics</p>
+          <h1 className="text-3xl font-black tracking-tight text-white">
+            {viewMode === 'global' ? '🌐 Pipeline Workspace' : '👤 Entity Workspace'}
+          </h1>
+          <p className="text-slate-400">
+            {viewMode === 'global' 
+              ? 'Global clustering for submitted documents' 
+              : `Entity-specific clustering for social media posts`}
+          </p>
         </header>
 
         <div className="flex-1 flex flex-col min-h-0 bg-slate-900 rounded-2xl border border-slate-800 p-6">
           
-        {currentView === 'articles' && (
-        <IngestionDashboard 
-            onPipelineSuccess={(newPipelinePayload) => {
-            // This callback executes when your python backend successfully maps everything
-            console.log("New cluster state loaded:", newPipelinePayload);
-            // Eventually you'll trigger a state setter here to re-render the app:
-            // setGlobalTracks(newPipelinePayload.tracks);
-            }} 
-        />
-        )}
+          {currentView === 'articles' && (
+            <IngestionDashboard 
+              onPipelineSuccess={(newPipelinePayload) => {
+                console.log("New cluster state loaded:", newPipelinePayload);
+              }} 
+            />
+          )}
 
           {currentView === 'analytics' && (
-            <AnalyticsDashboard stabilityCurves={stabilityCurves} />
+            <AnalyticsDashboard 
+              stabilityCurves={stabilityCurves} 
+              entities={entities}
+            />
           )}
 
-          
-          {/* VIEW B: TOPIC EXPLORER WORKSPACE */}
-          {currentView === 'clusters' && (
-            <TopicExplorerDashboard initialTracks={tracks} />
+          {currentView === 'clusters' && viewMode === 'global' && (
+            <TopicExplorerDashboard 
+              initialTracks={tracks}
+              viewMode="global"
+              entities={entities}
+            />
           )}
-              
-            
-         
+
+          {currentView === 'entity' && viewMode === 'entity' && (
+            <EntityDashboard 
+              entities={entities}
+              subView={entitySubView}
+              tracks={tracks}
+              onEntityUpdate={refetchEntities}
+            />
+          )}
+
+          {currentView === 'entityManagement' && viewMode === 'entity' && (
+            <EntityManagement 
+              entities={entities}
+              onEntityUpdate={refetchEntities}
+            />
+          )}
 
         </div>
       </main>
