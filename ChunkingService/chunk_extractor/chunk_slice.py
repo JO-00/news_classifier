@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from data_structures import Chunk,Article
 from ChunkingService.semantic.chunks.embedding_model import embed_batch
 from tools import get_config
+import asyncio
 
 
 configs = get_config()
@@ -91,19 +92,19 @@ def slice_article(article: Article) -> list[Chunk]:
 
 
 # INTERNAL
-def fill_embeddings(all_chunks : list[Chunk],articles : list[Article]):
+async def fill_embeddings(all_chunks : list[Chunk],articles : list[Article]):
     print(f"\nGenerating embeddings for {len(all_chunks)} chunks...")
     chunk_texts = [chunk.chunk_text for chunk in all_chunks]
-    chunk_embeddings = embed_batch(chunk_texts)
+    chunk_embeddings = await embed_batch(chunk_texts)
     
     # Assign chunk embeddings back to chunks
     for chunk, embedding in zip(all_chunks, chunk_embeddings):
         chunk.chunk_embedding = embedding
-    
+    await asyncio.sleep(0)
     # Batch embed all article texts
     print(f"Generating embeddings for {len(articles)} articles...")
     article_texts = [article.article_text for article in articles]
-    article_embeddings = embed_batch(article_texts)
+    article_embeddings = await embed_batch(article_texts)
     
     # Assign article embeddings back to articles
     for article, embedding in zip(articles, article_embeddings):
@@ -134,7 +135,7 @@ def generate_metrics(articles,total_chunks,article_chunks):
 
 
 # EXPOSED API
-def fetch_chunks() -> tuple[
+async def fetch_chunks() -> tuple[
                             dict[int,Article]
                             ,dict[int,list[Chunk]]
                         ]:
@@ -159,7 +160,7 @@ def fetch_chunks() -> tuple[
         print("No chunks to embed")
         return article_chunks
     
-    fill_embeddings(all_chunks,articles.values())
+    await fill_embeddings(all_chunks,articles.values())
     generate_metrics(articles,total_chunks,article_chunks)
     
     return articles , article_chunks

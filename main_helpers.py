@@ -3,7 +3,6 @@ import pickle
 from typing import List, Dict
 from data_structures import Entity
 
-STABILITY_FILE = "load_cache/stability_metrics_store.pkl"
 
 # Default structure if file doesn't exist
 DEFAULT_STABILITY = {
@@ -17,8 +16,10 @@ def load_stability_curve(entity : Entity = None) -> Dict[str, List[float]]:
     Load stability curve data from pickle file.
     Returns empty structure if file doesn't exist.
     """
-    if Entity is not None:
+    if entity is not None:
         STABILITY_FILE = f"load_cache/data/{entity.name}/stability_metrics_store.pkl"
+    else:
+        STABILITY_FILE = "load_cache/stability_metrics_store.pkl"
     if os.path.exists(STABILITY_FILE):
         try:
             with open(STABILITY_FILE, "rb") as f:
@@ -40,6 +41,8 @@ def save_stability_curve(data: Dict[str, List[float]], entity : Entity) -> None:
     """
     if entity is not None:
         STABILITY_FILE = f"load_cache/data/{entity.name}/stability_metrics_store.pkl"
+    else:
+        STABILITY_FILE = "load_cache/stability_metrics_store.pkl"
     # Create directory if it doesn't exist
     os.makedirs(os.path.dirname(STABILITY_FILE), exist_ok=True)
     

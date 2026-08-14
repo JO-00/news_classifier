@@ -4,7 +4,7 @@ from rank_bm25 import BM25Okapi
 import networkx as nx
 from ChunkingService.Synthesize.extract_clusters import build_entity_profile
 
-import spacy
+import spacy,asyncio
 import numpy as np
 
 nlp = spacy.load("en_core_web_lg")
@@ -28,13 +28,14 @@ def choose_percentile(num_chunks, num_clusters):
     else:
         return 80 #default
 
-def tokenize(text: str) -> list[str]:
+async def tokenize(text: str) -> list[str]:
     doc = nlp(text)
 
     tokens = []
 
     # normal words
     for token in doc:
+        await asyncio.sleep(0)
         if (
             not token.is_stop
             and token.is_alpha
@@ -51,7 +52,7 @@ def tokenize(text: str) -> list[str]:
 
 
 #INTERNAL
-def build_similarity_graph(
+async def build_similarity_graph(
     chunks: list[Chunk] | list[Post],
     documents,
     percentile: float = 85
@@ -88,7 +89,7 @@ def build_similarity_graph(
 
             if i == j:
                 continue
-
+            await asyncio.sleep(0)
             if score >= threshold:
                 graph.add_edge(
                     i,
@@ -119,24 +120,24 @@ def visualize_graph(graph,chunks):
 
 
 #API EXPOSED
-def cluster_chunks(
+async def cluster_chunks(
     chunks: list[Chunk] | list[Post],
     percentile: float = 80
 ) -> list[Cluster]:
 
     if not chunks:
         return []
-
     documents = [
-        tokenize(
+        await tokenize(
             chunk.chunk_text if isinstance(chunk, Chunk)
             else f"{chunk.title} {chunk.content}"
         )
         for chunk in chunks
     ]
 
+    await asyncio.sleep(0)
     # First attempt
-    graph = build_similarity_graph(
+    graph = await build_similarity_graph(
         chunks,
         documents,
         percentile
@@ -156,7 +157,7 @@ def cluster_chunks(
             f"{percentile} -> {new_percentile}"
         )
 
-        graph = build_similarity_graph(
+        graph = await build_similarity_graph(
             chunks,
             documents,
             new_percentile
@@ -187,6 +188,7 @@ def cluster_chunks(
                 label=None
             )
         )
+        await asyncio.sleep(0)
 
     return result
 

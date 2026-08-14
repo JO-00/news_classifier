@@ -2,8 +2,10 @@ from data_structures import Cluster, Chunk, Post
 import json
 from hashlib import sha256
 from ChunkingService.semantic.chunks import chunk_relevance
-import math, ollama
+import math, ollama,requests
 from ChunkingService.semantic.chunks import embedding_model
+from load_cache.saving import save_clusters
+import math,asyncio
 
 
 MODEL = "qwen2.5:3b"
@@ -21,8 +23,9 @@ def warmup_model():
         }
     )
 
-def call_ollama(prompt: str, system_prompt: str = "") -> str:
-    response = ollama.chat(
+async def call_ollama(prompt: str, system_prompt: str = "") -> str:
+    response = await asyncio.to_thread(
+        ollama.chat,
         model="qwen2.5:3b",
         messages=[
             {"role": "system", "content": system_prompt},
@@ -34,11 +37,9 @@ def call_ollama(prompt: str, system_prompt: str = "") -> str:
             "num_gpu": 999
         }
     )
-    
+
     return response["message"]["content"].strip()
 
-import math
-import ast
 estimate_tokens = lambda text : math.ceil(len(text.split()) * 1.3)
 
 
@@ -82,7 +83,7 @@ def get_cluster_text(cluster: Cluster, max_tokens_per_cluster: int = 500) -> str
 with open("./ChunkingService/Synthesize/context.txt", "r", encoding="utf-8") as f:
     system_prompt = f.read()
 
-def send_batch(sections):
+async def send_batch(sections):
     def extract_list(response: str) -> list[str]:
         start = response.find("[")
         end = response.rfind("]")
@@ -102,19 +103,21 @@ def send_batch(sections):
             pass
 
         return []
+
     prompt = "\n".join(sections)
     print("prompting...")
-    print(f"\nsubmitting to ollama = {system_prompt + prompt}\n\n")
-    response = call_ollama(system_prompt + prompt)
-    print(f"response = {response}")
+    response = await call_ollama(system_prompt + prompt)
 
     return extract_list(response)
 
-def label_clusters(
+async def label_clusters(
     clusters: list[Cluster],
+    algorithm : str,
+    entity = None,
     max_tokens_per_request: int = 1000,
     max_clusters_per_batch: int = 8
 ):
+    assert algorithm in ("hdbscan" , "bow" , "agg")
     all_labels = []
 
     current_sections = []
@@ -142,7 +145,7 @@ def label_clusters(
                 or len(current_sections) >= max_clusters_per_batch
             )
         ):
-            labels = send_batch(current_sections)
+            labels = await send_batch(current_sections)
             all_labels.extend(labels)
 
             current_sections = []
@@ -165,7 +168,7 @@ def label_clusters(
 
     # Flush remaining batch
     if current_sections:
-        labels = send_batch(current_sections)
+        labels = await send_batch(current_sections)
         all_labels.extend(labels)
 
     # Safety fallback
@@ -181,13 +184,32 @@ def label_clusters(
 
     for cluster, label in zip(clusters, all_labels):
         cluster.label = label
+    print("saving now ... ")
 
-    return all_labels
+    try:
+        print(f"🧠 {algorithm}: labels BEFORE SAVE")
+
+        for cluster in clusters:
+            print(
+                f"   cluster {cluster.id}: "
+                f"{repr(cluster.label)}"
+            )
+        match algorithm:
+            case "hdbscan" : 
+                save_clusters(hdbscan_clusters=clusters , entity = entity)
+            case "agg" :
+                save_clusters(agg_clusters=clusters,entity = entity)
+            case "bow" :
+                save_clusters(bow_clusters=clusters , entity = entity)
+    except Exception as e:
+        print(f"❌ Failed to save {algorithm} clusters: {e}")
+        import traceback
+        traceback.print_exc()
+
 
 
 # this below is purely for testing tho
-if __name__ == "__main__":
-    import numpy as np
+async def main():
     
     # Create realistic test clusters with post-like content
     def create_realistic_clusters(num_clusters=3, posts_per_cluster=3, embedding_dim=384):
@@ -360,7 +382,7 @@ if __name__ == "__main__":
     print("Each cluster contains realistic social media posts")
     print("-"*60)
     
-    labels_realistic = label_clusters(realistic_clusters, max_tokens_per_request=2000)
+    labels_realistic = await label_clusters(realistic_clusters, max_tokens_per_request=2000)
     
     # Display results
     print("\n" + "="*60)
@@ -415,8 +437,8 @@ if __name__ == "__main__":
     print("2. Do any clusters get mislabeled?")
     print("3. Are the labels consistent across similar topics?")
 
-
-
-
-
-
+if __name__ == "__main__":
+    import numpy as np
+    import asyncio
+    asyncio.run(main())
+ 

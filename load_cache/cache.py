@@ -1,6 +1,7 @@
-import pickle, os
+import pickle, os,asyncio
 from ChunkingService.Introduce_chunks import new_chunks
-from load_cache import cache_helpers , queue_service
+from load_cache import cache_helpers, queue_service
+from load_cache import saving
 from ChunkingService.chunk_extractor import fetch_posts
 from data_structures import Entity , Source
 import EntityService.load as load
@@ -15,7 +16,7 @@ AGG_CACHE_FILE ="load_cache/clustered_files/AGG_clusters.pkl"
 
 
 #EXPOSED API
-def load_file_clusters(defined: bool = False, **kwargs):
+async def load_file_clusters(defined: bool = False, **kwargs):
     """
     Load or update clusters with new chunks.
     
@@ -29,8 +30,9 @@ def load_file_clusters(defined: bool = False, **kwargs):
         agg_clusters = kwargs.get('AGG')
         
         # Get updated clusters from guide_new_chunks
-        updated_clusters = new_chunks.guide_new_chunks(
-            cache_helpers.get_bucket_of_chunks(),
+        updated_clusters = await new_chunks.guide_new_chunks(
+            await cache_helpers.get_bucket_of_chunks(),
+            entity=None,
             HDBSCAN=hdbscan_clusters,
             BOW=bow_clusters,
             AGG=agg_clusters
@@ -62,10 +64,10 @@ def load_file_clusters(defined: bool = False, **kwargs):
         print("Clusters loaded from cache.")
         bucket_of_chunks = cache_helpers.get_bucket_of_chunks()
         if min(len(hdbscan_clusters), len(bow_clusters), len(agg_clusters)) == 0:
-            bow_clusters, hdbscan_clusters, agg_clusters = cache_helpers.raw_chunks_to_groups_of_clusters(bucket_of_chunks)
+            bow_clusters, hdbscan_clusters, agg_clusters = await cache_helpers.raw_chunks_to_groups_of_clusters(bucket_of_chunks)
         else:
             # Update clusters with new chunks
-            updated_clusters = new_chunks.guide_new_chunks(
+            updated_clusters = await new_chunks.guide_new_chunks(
                 bucket_of_chunks,
                 HDBSCAN=hdbscan_clusters,
                 BOW=bow_clusters,
@@ -76,10 +78,10 @@ def load_file_clusters(defined: bool = False, **kwargs):
             agg_clusters = updated_clusters['AGG']
     else:
         cache_helpers.wipe_off_database()
-        bucket_of_chunks = cache_helpers.get_bucket_of_chunks()
-        bow_clusters, hdbscan_clusters, agg_clusters = cache_helpers.raw_chunks_to_groups_of_clusters(bucket_of_chunks)
+        bucket_of_chunks = await cache_helpers.get_bucket_of_chunks()
+        bow_clusters, hdbscan_clusters, agg_clusters = await cache_helpers.raw_chunks_to_groups_of_clusters(bucket_of_chunks)
 
-    cache_helpers.save_clusters(
+    saving.save_clusters(
         hdbscan_clusters,
         bow_clusters,
         agg_clusters
@@ -89,13 +91,13 @@ def load_file_clusters(defined: bool = False, **kwargs):
 
 
 #EXPOSEDAPI
-def load_post_clusters(entities: list[Entity] = None) -> dict[str, dict]:
+async def load_post_clusters(entities: list[Entity] = None) -> dict[str, dict]:
 
     result = {}
     entities = entities or load.load_entities()
-
-    posts_by_entity = fetch_posts.get_buckets_of_posts(
-        fetch_posts.get_all_posts(),
+    await asyncio.sleep(0)
+    posts_by_entity = await fetch_posts.get_buckets_of_posts(
+        await fetch_posts.get_all_posts(),
         entities
     )
 
@@ -104,7 +106,7 @@ def load_post_clusters(entities: list[Entity] = None) -> dict[str, dict]:
         queue, hdbscan_clusters, bow_clusters, agg_clusters = (
             cache_helpers.load_entity_state(entity)
         )
-        posts = cache_helpers.remove_duplicates(
+        posts = await cache_helpers.remove_duplicates(
             posts,
             hdbscan_clusters,
             bow_clusters,
@@ -112,7 +114,7 @@ def load_post_clusters(entities: list[Entity] = None) -> dict[str, dict]:
             queue
         )
 
-        updated = new_chunks.guide_new_chunks(
+        updated = await new_chunks.guide_new_chunks( # rabbit
             posts,
             entity,
             HDBSCAN=hdbscan_clusters,
@@ -122,7 +124,7 @@ def load_post_clusters(entities: list[Entity] = None) -> dict[str, dict]:
 
         updated["QUEUE"] = queue_service.get_waiting_chunks(entity)
 
-        cache_helpers.save_entity_state(
+        await cache_helpers.save_entity_state(
             entity,
             updated
         )

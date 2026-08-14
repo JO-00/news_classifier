@@ -1,11 +1,12 @@
 from ChunkingService.Introduce_chunks import metrics
+from load_cache import cache_helpers
 from data_structures import *
 from ChunkingService.Synthesize.extract_clusters import build_entity_profile
 from ChunkingService.Synthesize.topic_labeling import label_clusters
-from load_cache import queue_service, cache_helpers
+from load_cache import queue_service
 from ChunkingService.semantic.chunks import embedding_model
 
-import numpy as np
+import numpy as np,asyncio
 
 
 
@@ -61,10 +62,10 @@ def assign_chunk_to_cluster(
 
 
 
-def append_chunk_to_cluster(
+async def append_chunk_to_cluster(
         chunk : Chunk |Post , cluster : Cluster
 ):
-    cluster.centroid_embedding = np.mean([chunk.chunk_embedding] + 
+    cluster.centroid_embedding = np.mean([chunk.chunk_embedding if isinstance(chunk,Chunk) else chunk.post_embedding] + 
             [C.chunk_embedding for C in cluster.chunks],
             axis=0
         ).tolist()
@@ -72,8 +73,7 @@ def append_chunk_to_cluster(
     cluster.change_ratio = (cluster.change_ratio * len(cluster.chunks) + 1 ) / len(cluster.chunks)
     cluster.entity_profile = build_entity_profile(cluster.chunks)
     if cluster.change_ratio > 0.25 :
-        label_clusters([cluster])
-        print(f"cluster.label = {cluster.label}")
+        asyncio.create_task(label_clusters([cluster]))
         cluster.change_ratio = 0
 
 
@@ -106,7 +106,7 @@ def calculate_threshold(cluster_groups: list[list[Cluster]]) -> float:
     return threshold
 
 
-def guide_new_chunks(
+async def guide_new_chunks(
     chunks: list[Chunk] | list[Post],
     entity : Entity,
     **kwargs: list[Cluster], # HDBSCAN, BOW, AGG
@@ -126,7 +126,7 @@ def guide_new_chunks(
         
         for algorithm_name, cluster_group in kwargs.items():
             target_cluster = assign_chunk_to_cluster(chunk, cluster_group)
-            
+            await asyncio.sleep(0)
             if target_cluster is not None:
                 append_chunk_to_cluster(chunk, target_cluster)
                 queue_service.update_cache(algorithm_name, cluster_group, entity)
@@ -138,9 +138,9 @@ def guide_new_chunks(
                     if threshold_reached:
                         print(f"Queue threshold reached. Triggering global reclustering...")
                         
-                        waiting_chunks = queue_service.get_waiting_chunks(entity)
+                        waiting_chunks = [item["chunk"] for item in queue_service.get_waiting_chunks(entity)]
                         
-                        new_cluster_groups = cache_helpers.trigger_global_reclustering(
+                        new_cluster_groups = await cache_helpers.trigger_global_reclustering(
                             chunks,
                             waiting_chunks,
                             all_cluster_groups,
@@ -290,7 +290,7 @@ if __name__ == "__main__":
     # ---------------------------------------------------------------
     # Initial empty clusters
     # ---------------------------------------------------------------
-
+    # add await for embed_text TODO
     dummy_cluster = Cluster(
         id=0,
         centroid_embedding=embedding_model.embed_text(
@@ -322,7 +322,7 @@ if __name__ == "__main__":
     print("Testing guide_new_chunks() with realistic dataset")
     print("=" * 70)
 
-
+    # here its supposed to be await, TODO!
     updated = guide_new_chunks(
         posts,
         entity,

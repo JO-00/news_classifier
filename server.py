@@ -4,17 +4,13 @@ from data_structures import *
 from typing import List
 from pathlib import Path
 from load_cache import cache
-import main_helpers,spacy
+import main_helpers,spacy,asyncio
 from router import router , resolve_entity
 import load_cache.cache_helpers as cache_helpers
 from EntityService import load
+from multiprocessing import Process
 
-try:
-    nlp = spacy.load("en_core_web_lg")
-except OSError:
-    print("📥 Model not found, downloading...")
-    spacy.cli.download("en_core_web_lg")
-    nlp = spacy.load("en_core_web_lg")
+nlp = None
 
 app = FastAPI(title="Semantic Vector Pipeline API")
 app.include_router(router)
@@ -28,16 +24,33 @@ app.add_middleware(
 )
 
 
-
-hdbscan_clusters, bow_clusters, agg_clusters = cache.load_file_clusters(defined=False)
-
-
 clustered_files = {
-    "bm25": bow_clusters,
-    "hdbscan": hdbscan_clusters,
-    "aggregate": agg_clusters
+    "bm25": [],
+    "hdbscan": [],
+    "aggregate": []
 }
-clustered_posts = cache.load_post_clusters([])
+clustered_posts = []
+@app.on_event("startup")
+async def startup():
+    global clustered_files,clustered_posts,nlp
+
+    hdbscan_clusters, bow_clusters, agg_clusters = (
+        await cache.load_file_clusters(defined=False)
+    )
+    clustered_files = {
+        "bm25": bow_clusters,
+        "hdbscan": hdbscan_clusters,
+        "aggregate": agg_clusters
+    }
+    clustered_posts = await cache.load_post_clusters([])
+    await asyncio.sleep(0)
+    try:
+        nlp = spacy.load("en_core_web_lg")
+    except OSError:
+        print("📥 Model not found, downloading...")
+        spacy.cli.download("en_core_web_lg")
+        nlp = spacy.load("en_core_web_lg")
+
 
 
 
@@ -46,7 +59,6 @@ async def ingest_document(files: List[UploadFile] = File(...)):
     """
     Ingest multiple documents in a single request.
     """
-    global hdbscan_clusters, bow_clusters, agg_clusters
     global clustered_files
     
     if not files:
@@ -74,14 +86,14 @@ async def ingest_document(files: List[UploadFile] = File(...)):
         })
     
     # 2. NOW RECLUSTER ONCE with all new files
-    if len(hdbscan_clusters) == 0:
-        hdbscan_clusters, bow_clusters, agg_clusters = cache.load_file_clusters(defined=False)
+    if max(len(file) for file in clustered_files.values()) == 0:
+        hdbscan_clusters, bow_clusters, agg_clusters = await cache.load_file_clusters(defined=False)
     else:
-        hdbscan_clusters, bow_clusters, agg_clusters = cache.load_file_clusters(
+        hdbscan_clusters, bow_clusters, agg_clusters = await cache.load_file_clusters(
             defined=True,
-            HDBSCAN=hdbscan_clusters,
-            BOW=bow_clusters,
-            AGG=agg_clusters
+            HDBSCAN=clustered_files["hdbscan"],
+            BOW=clustered_files["bm25"],
+            AGG=clustered_files["aggregate"]
         )
     
     clustered_files["bm25"] = bow_clusters
@@ -154,3 +166,6 @@ def scrape_source(source_type: str):
             "status": "error",
             "message": str(e)
         }
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}

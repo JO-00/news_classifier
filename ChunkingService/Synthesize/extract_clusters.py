@@ -4,7 +4,7 @@ from networkx.algorithms.community import louvain_communities
 from data_structures import Cluster , Chunk, Post
 from ChunkingService.semantic.chunks import embedding_model
 from ChunkingService.Synthesize.BipartiteGraph.bipartite_graph import build_bipartite_graph
-import spacy, regex as re
+import spacy,asyncio, regex as re
 def compute_centroid (cluster_chunks : list[Cluster]) :
     return np.mean(
                 [chunk.chunk_embedding if isinstance(chunk,Chunk) else chunk.post_embedding for chunk in cluster_chunks],
@@ -103,7 +103,7 @@ def correct_clusters(
 
 
 #EXTERNAL API
-def detect_macro_clusters(
+async def detect_macro_clusters(
     hdbscan_clusters: list[Cluster],
     bow_clusters: list[Cluster],
 ) -> list[Cluster]:
@@ -126,7 +126,7 @@ def detect_macro_clusters(
             )
             for i, cluster in enumerate(bow_clusters)
         ]
-
+    await asyncio.sleep(0)
     # Build lookup tables because cluster.id is not necessarily the list index
     hdb_map = {
         cluster.id: cluster
@@ -142,12 +142,14 @@ def detect_macro_clusters(
         hdbscan_clusters,
         bow_clusters
     )
+    await asyncio.sleep(0)
 
     communities = louvain_communities(
         graph,
         weight="weight",
         seed=42
     )
+    await asyncio.sleep(0)
 
     result = []
 
@@ -183,6 +185,7 @@ def detect_macro_clusters(
                 label=None
             )
         )
+        await asyncio.sleep(0)
 
     return result
 

@@ -66,16 +66,28 @@ const router: Record<string, Function> = {
 async function route(content: Record<string, string>) {
   const INFORMATION_SOURCE = content["source"];
   console.log("INFORMATION_SOURCE = " + INFORMATION_SOURCE);
-  assert(["linkedin", "facebook", "file", "web_search", "rss"].includes(INFORMATION_SOURCE));
-  let count = 0
-  while (count < 3){
-    try{
-    await router[INFORMATION_SOURCE](content["targets"]);
-    }catch(err){
+  
+  if (!router[INFORMATION_SOURCE]) {
+    throw new Error(`Unsupported information source: ${INFORMATION_SOURCE}`);
+  }
+
+  let count = 0;
+  const maxRetries = 3;
+
+  while (count < maxRetries) {
+    try {
+      await router[INFORMATION_SOURCE](content["targets"]);
+      return; // 🎯 Exit immediately on success
+    } catch (err) {
       count += 1;
-      console.log(`trying for the ${count}th time`);
+      console.log(`Error running scraper, retry ${count}/${maxRetries}:`, err);
+      if (count < maxRetries) {
+        await sleep(2000); // Optional: wait before retrying
+      }
     }
   }
+
+  throw new Error(`Task failed after ${maxRetries} attempts.`);
 }
 
 startConsumer().catch(console.error);

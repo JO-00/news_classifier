@@ -5,9 +5,10 @@ from ChunkingService.semantic.chunks.chunk_relevance import build_core_corpus
 from ChunkingService.semantic.clustering import hdb_cluster
 from ChunkingService.contextual.clustering import bow_cluster 
 from data_structures import Cluster , Chunk , Post , Entity , post_to_chunk
-import main_helpers
+import main_helpers,asyncio
+from load_cache import saving
 from ChunkingService.chunk_extractor.fetch_articles import db_api
-import pickle,random ,os ,shutil,json
+import pickle,random ,os ,shutil,json,asyncio
 
 import os
 import pickle
@@ -18,54 +19,18 @@ BOW_CACHE_FILE = "load_cache/BOW_clusters.pkl"
 AGG_CACHE_FILE ="load_cache/AGG_clusters.pkl"
 BASE_PATH = "load_cache/data"
 
-def save_clusters(
-    hdbscan_clusters: list[Cluster],
-    bow_clusters: list[Cluster],
-    agg_clusters : list[Cluster],
-    entity : Entity = None
-):
-    if entity:
-        with open(f"{BASE_PATH}/{entity.name}/hdbscan.pkl", "wb") as f:
-            pickle.dump(hdbscan_clusters, f)
-
-        print("HDBSCAN clusters saved.")
-
-        with open(f"{BASE_PATH}/{entity.name}/bow.pkl", "wb") as f:
-            pickle.dump(bow_clusters, f)
-
-        print("BOW clusters saved.")
-
-        with open(f"{BASE_PATH}/{entity.name}/agg.pkl", "wb") as f:
-            pickle.dump(agg_clusters, f)
-
-        print("AGG clusters saved.")
-    else:
-        with open(HDBSCAN_CACHE_FILE, "wb") as f:
-            pickle.dump(hdbscan_clusters, f)
-
-        print("HDBSCAN clusters saved.")
-
-        with open(BOW_CACHE_FILE, "wb") as f:
-            pickle.dump(bow_clusters, f)
-
-        print("BOW clusters saved.")
-
-        with open(AGG_CACHE_FILE, "wb") as f:
-            pickle.dump(agg_clusters, f)
-
-        print("AGG clusters saved.")
 
 
 
 
 
-def get_bucket_of_chunks():
+async def get_bucket_of_chunks():
 
     # Extraction + core corpus
-    articles, chunks = fetch_chunks()
+    articles, chunks = await fetch_chunks()
     if not chunks:
         return []
-    bucket_of_chunks = build_core_corpus(
+    bucket_of_chunks = await build_core_corpus(
         chunks,
         articles
     )
@@ -74,17 +39,18 @@ def get_bucket_of_chunks():
 
 
 
-def raw_chunks_to_groups_of_clusters(bucket : list[Chunk] | list[Post]):
+async def raw_chunks_to_groups_of_clusters(bucket : list[Chunk] | list[Post] , entity : Entity = None)-> tuple[list[Cluster]]:
 
-    bow_clusters = bow_cluster.cluster_chunks(chunks=bucket)
-    hdbscan_clusters = hdb_cluster.cluster_chunks(chunks=bucket)
-    agg_clusters = detect_macro_clusters(hdbscan_clusters , bow_clusters)
+    await asyncio.sleep(0)
+    bow_clusters = await bow_cluster.cluster_chunks(chunks=bucket)
+    await asyncio.sleep(0)
+    hdbscan_clusters = await hdb_cluster.cluster_chunks(chunks=bucket)
+    await asyncio.sleep(0)
+    agg_clusters = await detect_macro_clusters(hdbscan_clusters , bow_clusters)
 
-    label_clusters(bow_clusters)
-    label_clusters(hdbscan_clusters)
-    label_clusters(agg_clusters)
-
-
+    asyncio.create_task(label_clusters(bow_clusters, algorithm="bow", entity=entity))
+    asyncio.create_task(label_clusters(hdbscan_clusters, algorithm="hdbscan", entity=entity))
+    asyncio.create_task(label_clusters(agg_clusters, algorithm="agg", entity=entity))
     return bow_clusters, hdbscan_clusters , agg_clusters
 
 def load_entity_clusters(entity : Entity, track_id : str):
@@ -95,7 +61,7 @@ def load_entity_clusters(entity : Entity, track_id : str):
     return []
 
 
-def trigger_global_reclustering(
+async def trigger_global_reclustering(
     new_chunks: list[Chunk] | list[Post], 
     waiting_chunks: list[Chunk] | list[Post], 
     all_cluster_groups: list[list[Cluster]],
@@ -159,10 +125,12 @@ def trigger_global_reclustering(
         return (old_score + new_score) / 2
     
     # 1. Collect all existing chunks from old clusters
+    await asyncio.sleep(0)
     all_chunks = [chunk for cluster_group in all_cluster_groups for cluster in cluster_group for chunk in cluster.chunks]
     all_chunks += new_chunks
     all_chunks += waiting_chunks
     all_chunks = list(set(all_chunks))
+    await asyncio.sleep(0)
     
     print(f"Total chunks before reclustering: {len(all_chunks)}")
     
@@ -170,12 +138,16 @@ def trigger_global_reclustering(
     random.shuffle(all_chunks)
     
     # Generate new clusters for all algorithms
-    bow_clusters, hdbscan_clusters, agg_clusters = raw_chunks_to_groups_of_clusters(all_chunks)
+    bow_clusters, hdbscan_clusters, agg_clusters = await raw_chunks_to_groups_of_clusters(all_chunks,entity)
     
     # 5. Calculate stability metrics
+    await asyncio.sleep(0)
     hdbscan_stability = calculate_stability(old_hdbscan, hdbscan_clusters)
+    await asyncio.sleep(0)
     bow_stability = calculate_stability(old_bow, bow_clusters)
+    await asyncio.sleep(0)
     agg_stability = calculate_stability(old_agg, agg_clusters)
+    await asyncio.sleep(0)
     main_helpers.update_stability_curve(
         bm25_score=bow_stability,
         hdbscan_score=hdbscan_stability,
@@ -188,9 +160,9 @@ def trigger_global_reclustering(
     print(f"BOW (BM25): {bow_stability:.4f}")
     print(f"AGGREGATE: {agg_stability:.4f}")
     print(f"Stability curves: {len(main_helpers.get_stability_curve(entity)['hdbscan'])} points recorded")
-    
+    await asyncio.sleep(0)
     # 7. Save the new clusters
-    save_clusters(
+    saving.save_clusters(
         hdbscan_clusters,
         bow_clusters,
         agg_clusters,
@@ -234,7 +206,7 @@ def load_entity_state(entity : Entity):
     
 
 
-def remove_duplicates(
+async def remove_duplicates(
     posts: list[Post],
     hdbscan_clusters: list[Cluster],
     bow_clusters: list[Cluster],
@@ -247,8 +219,10 @@ def remove_duplicates(
     # Existing clustered posts
     for clusters in [hdbscan_clusters, bow_clusters, agg_clusters]:
         for cluster in clusters:
+            await asyncio.sleep(0)
             for chunk in cluster.chunks:
                 existing_hashes.add(chunk.content_hash)
+                
 
     # Waiting queue posts
     for item in queue:
@@ -269,11 +243,19 @@ def remove_duplicates(
 
         seen_new.add(post.content_hash)
         unique_posts.append(post)
+        await asyncio.sleep(0)
     print(f"we're left with {len(unique_posts)} posts")
     return unique_posts
 
 
 def get_queue(entity : Entity | str):
+
+    if not entity:
+        if os.path.exists("load_cache/QUEUE.pkl") :
+            with open("load_cache/QUEUE.pkl","rb") as f:
+                return pickle.load(f)
+        return []
+    
     if isinstance(entity , Entity):
         entity = entity.name
     if os.path.exists(f"{BASE_PATH}/{entity}/queue.pkl"):
@@ -314,7 +296,7 @@ def load_entity_overview(entity : Entity) -> dict:
 
 
 
-def save_entity_state(
+async def save_entity_state(
     entity,
     state: dict
 ):

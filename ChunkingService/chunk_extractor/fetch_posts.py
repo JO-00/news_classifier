@@ -1,13 +1,13 @@
 from ChunkingService.chunk_extractor.fetch_articles import db_api
 from data_structures import Post , Entity
 from ChunkingService.semantic.chunks.embedding_model import embed_batch
+import asyncio
 
 
 
-
-def get_all_posts() -> list[Post]:
+async def get_all_posts() -> list[Post]:
     _,cur = db_api.open_db()
-
+    await asyncio.sleep(0)
     cur.execute("SELECT docs.* , s.type FROM DOCUMENTS docs JOIN sources s ON s.id = docs.source_id;")
     docs = cur.fetchall()
     columns = [desc[0] for desc in cur.description]
@@ -26,14 +26,16 @@ def get_all_posts() -> list[Post]:
         )
         for doc in docs
     ]
-    embeddings = embed_batch([f"{post.title} {post.content}" for post in posts])
+    embeddings = await embed_batch([f"{post.title} {post.content}" for post in posts])
+    await asyncio.sleep(0)
     for post, embedding in zip(posts, embeddings):
         post.post_embedding = embedding
     return posts
 
 
 
-def get_buckets_of_posts(posts : list[Post] , entities: list[Entity]) -> dict[Entity, list[Post]]:
+async def get_buckets_of_posts(posts : list[Post] , entities: list[Entity]) -> dict[Entity, list[Post]]:
+    await asyncio.sleep(0)
     return {
         entity: [
             post for post in posts

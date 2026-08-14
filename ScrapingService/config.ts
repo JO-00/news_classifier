@@ -21,9 +21,9 @@ export const CONFIG = {
   LOGIN_POLL_INTERVAL_MS: 2000,
 
   // Scraping behavior
-  MAX_SCROLL_ITERATIONS: 40, // hard ceiling so we never infinite-scroll if a watermark is stale/missing
-  SCROLL_PAUSE_MS: 1500,
-  STABLE_ITERATIONS_BEFORE_STOP : 15,
+  MAX_SCROLL_ITERATIONS: 10, // hard ceiling so we never infinite-scroll if a watermark is stale/missing
+  SCROLL_PAUSE_MS: 375,
+  STABLE_ITERATIONS_BEFORE_STOP : 40,
   NAVIGATION_TIMEOUT_MS: 60_000,
 
   // Reference "now" used to resolve relative timestamps like "4d" or "5 mois".

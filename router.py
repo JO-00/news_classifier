@@ -5,6 +5,7 @@ from load_cache import cache_helpers , cache
 from EntityService import load_posts , load
 from pydantic import BaseModel
 from typing import Optional
+import shutil , os
 router = APIRouter()
 
 @router.get("/api/v1/visualization/get_queue")
@@ -37,7 +38,7 @@ def scroll_posts(scroll_request : ScrollRequest):
 
 
 @router.post("/api/v1/control/add_entity")
-def add_entity(entity : Entity):
+async def add_entity(entity : Entity):
     if load.entity_exists(entity):
         return {
             "status": "error",
@@ -45,7 +46,7 @@ def add_entity(entity : Entity):
             "message": f"Entity '{entity.name if hasattr(entity, 'name') else entity}' already exists"
         }
     load.refresh_entity(entity)
-    cache.load_post_clusters([entity])
+    await cache.load_post_clusters([entity])
     return {
         "status": "success",
         "code": 201,
@@ -77,14 +78,14 @@ def get_entities():
 
 
 @router.post("/api/v1/control/refresh_entity")
-def refresh_entity(entity: str):
+async def refresh_entity(entity: str):
     print(f"[REFRESH] Received entity string: {entity}")
     
     resolved = resolve_entity(entity)
     print(f"[REFRESH] Resolved entity: {resolved}")
     print(f"[REFRESH] Resolved entity type: {type(resolved)}")
     print(f"[REFRESH] Resolved entity sources: {resolved.sources if resolved else 'None'}")
-    cache.load_post_clusters([resolve_entity(entity)])
+    await cache.load_post_clusters([resolve_entity(entity)])
     
     if resolved is None:
         return {
@@ -109,7 +110,7 @@ def entity_overview(entity : str):
     return cache_helpers.load_entity_overview(resolve_entity(entity))
 
 @router.post("/api/v1/entity/recluster/{track_id}")
-def recluster_entity(entity: str, track_id: str):
+async def recluster_entity(entity: str, track_id: str):
     """
     Recluster a certain algorithm for a given entity
     """
@@ -118,9 +119,20 @@ def recluster_entity(entity: str, track_id: str):
     resolved_entity = resolve_entity(entity)
     if not resolved_entity:
         raise HTTPException(status_code=404, detail=f"Entity '{entity}' not found")
+
+    dir_path = f"load_cache/data/{entity}"
+    if os.path.exists(dir_path):
+        try:
+            shutil.rmtree(f"load_cache/data/{entity}")
+            print(f"Deleted directory: {dir_path}")
+        except OSError as e:
+            print(f"Error: {e.filename} - {e.strerror}")
+            return {
+                "status" : "failed"
+            }
     
     # ✅ Pass the entity as a LIST (not the function)
-    cache.load_post_clusters([resolved_entity])
+    await cache.load_post_clusters([resolved_entity])
     
     # ✅ Return the reclustered clusters
     clusters = cache_helpers.load_entity_clusters(resolved_entity, track_id)
@@ -132,3 +144,4 @@ def recluster_entity(entity: str, track_id: str):
         "entity": entity,
         "cluster_count": len(clusters)
     }
+

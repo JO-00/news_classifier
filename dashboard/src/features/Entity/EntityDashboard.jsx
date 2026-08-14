@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import EntitySelector from './EntitySelector';
 import EntityOverview from './EntityOverview';
 import EntityClusters from './EntityClusters';
@@ -15,6 +15,8 @@ export default function EntityDashboard({ entities, subView, tracks, onEntityUpd
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isReclustering, setIsReclustering] = useState(false);
+  const [isPolling, setIsPolling] = useState(false);
+  const pollIntervalRef = useRef(null);
 
   // Auto-select first entity
   useEffect(() => {
@@ -38,6 +40,15 @@ export default function EntityDashboard({ entities, subView, tracks, onEntityUpd
       }
     }
   }, [selectedEntity, subView]);
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, []);
 
   const fetchEntityData = async (entity) => {
     setIsLoading(true);
@@ -94,9 +105,70 @@ export default function EntityDashboard({ entities, subView, tracks, onEntityUpd
           aggregate: aggClusters
         }
       }));
+
+      return { bm25: bm25Clusters, hdbscan: hdbscanClusters, aggregate: aggClusters };
     } catch (err) {
       console.error("Failed to fetch entity clusters:", err);
+      return null;
     }
+  };
+
+  // 🔍 Check if all clusters have labels
+  const allClustersHaveLabels = (tracksData) => {
+    const allClusters = [
+      ...(tracksData.bm25 || []),
+      ...(tracksData.hdbscan || []),
+      ...(tracksData.aggregate || [])
+    ];
+    
+    if (allClusters.length === 0) return true; // No clusters = no labels needed
+    
+    // Check if any cluster has no label or empty string label
+    return allClusters.every(cluster => cluster.label && cluster.label.trim() !== '');
+  };
+
+  // 🔄 Polling function
+  const startPolling = async (entity) => {
+    console.log("starting polling");
+    console.log(`isPolling = ${isPolling}`);
+    if (isPolling) return;
+    
+    setIsPolling(true);
+    let attempts = 0;
+    const maxAttempts = 60; // 60 * 2s = 2 minutes max
+    
+    // Clear any existing interval
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+    }
+    
+    pollIntervalRef.current = setInterval(async () => {
+      attempts++;
+      
+      // Fetch latest clusters
+      const clusters = await fetchEntityClusters(entity);
+      
+      if (clusters && allClustersHaveLabels(clusters)) {
+        // ✅ All clusters have labels! Stop polling.
+        console.log('✅ All clusters have labels! Stopping polling.');
+        setIsPolling(false);
+        setIsReclustering(false);
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+        if (onEntityUpdate) onEntityUpdate();
+      } else if (attempts >= maxAttempts) {
+        // ⏰ Timeout - stop polling
+        console.warn('⏰ Polling timeout reached. Stopping.');
+        setIsPolling(false);
+        setIsReclustering(false);
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+      }
+    }, 2000); // Poll every 2 seconds
   };
 
   const handleRecluster = async (entity) => {
@@ -131,18 +203,18 @@ export default function EntityDashboard({ entities, subView, tracks, onEntityUpd
       const allSuccess = results.every(r => r.status === 'success');
       
       if (allSuccess) {
-        alert(`✅ Reclustering complete for "${entity.name}"!`);
-        // Refresh clusters after reclustering
-        await fetchEntityClusters(entity);
-        if (onEntityUpdate) onEntityUpdate();
+        // ✅ Start polling for labels
+        alert(`✅ Reclustering started for "${entity.name}"! Labels will appear when ready.`);
+        await fetchEntityClusters(entity); // Initial fetch
+        startPolling(entity); // Start polling
       } else {
         const failed = results.filter(r => r.status !== 'success').map(r => r.trackType).join(', ');
         alert(`⚠️ Reclustering partially failed for: ${failed}`);
+        setIsReclustering(false);
       }
     } catch (err) {
       console.error("Failed to recluster:", err);
       alert(`❌ Reclustering failed: ${err.message}`);
-    } finally {
       setIsReclustering(false);
     }
   };
@@ -220,6 +292,11 @@ export default function EntityDashboard({ entities, subView, tracks, onEntityUpd
               LOADING...
             </span>
           )}
+          {isPolling && (
+            <span className="text-[10px] bg-yellow-950 border border-yellow-800 text-yellow-400 font-mono px-1.5 py-0.5 rounded animate-pulse">
+              🏷️ Generating labels...
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-4">
           <button
@@ -232,17 +309,17 @@ export default function EntityDashboard({ entities, subView, tracks, onEntityUpd
           {/* 🔴 BLOODY RED RECLUSTER BUTTON */}
           <button
             onClick={() => handleRecluster(selectedEntity)}
-            disabled={isReclustering}
+            disabled={isReclustering || isPolling}
             className={`text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg transition-all flex items-center gap-2 ${
-              isReclustering 
+              isReclustering || isPolling
                 ? 'bg-red-950/50 text-red-400 cursor-not-allowed border border-red-800/50' 
                 : 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-900/30 border border-red-500 hover:border-red-400'
             }`}
           >
-            {isReclustering ? (
+            {isReclustering || isPolling ? (
               <>
                 <span className="animate-spin">⟳</span>
-                Reclustering...
+                {isReclustering ? 'Reclustering...' : 'Labeling...'}
               </>
             ) : (
               <>

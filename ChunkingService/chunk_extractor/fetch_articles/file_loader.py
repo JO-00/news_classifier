@@ -65,7 +65,6 @@ def fetch_articles() -> Dict[int, Article]:
 
         try:
             content = read_article(filepath)
-
             if article_hash in existing_hashes:
                 print(f"Skipping {filename} - already in database")
                 continue

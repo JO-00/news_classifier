@@ -5,7 +5,10 @@ import os, psycopg2 as psycopg
 
 
 def open_db():
-    conn = psycopg.connect(os.getenv("DATABASE_URL"))
+    conn = psycopg.connect(
+        os.getenv("DATABASE_URL"),
+        connect_timeout=10  # Prevent hanging
+    )
     cur = conn.cursor()
     return conn, cur
 
@@ -30,11 +33,18 @@ def get_next_article_id(cur):
 
 
 
-def save_to_db(cur,con,filename,article_hash,article_id):
-    
-    cur.execute(
-                "INSERT INTO ARTICLES (article_id, article_name, article_hash) VALUES (?, ?, ?)",
-                (article_id,filename, article_hash)
-            )
-    con.commit()
-    print(f"Added {filename} - new article")
+def save_to_db(cur, con, filename, article_hash, article_id):
+    try:
+        cur.execute(
+            "INSERT INTO ARTICLES (article_id, article_name, article_hash) VALUES (%s, %s, %s) ON CONFLICT (article_hash) DO NOTHING",
+            (article_id, filename, article_hash)
+        )
+        con.commit()
+        if cur.rowcount > 0:
+            print(f"Added {filename} - new article")
+        else:
+            print(f"{filename} - already exists, skipped")
+    except psycopg.Error as e:
+        con.rollback()
+        print(f"Error saving {filename}: {e}")
+        raise

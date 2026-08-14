@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS documents (
   author VARCHAR(255) NOT NULL,
   published_at TIMESTAMPTZ NOT NULL,
   content TEXT NOT NULL,
-  content_hash VARCHAR(64) NOT NULL,
+  content_hash VARCHAR(64) UNIQUE NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE TABLE IF NOT EXISTS ARTICLES (
 article_id SERIAL PRIMARY KEY,
 article_name varchar(100),
-article_hash varchar(32) UNIQUE
+article_hash varchar(64) UNIQUE
 );
 
 CREATE TABLE IF NOT EXISTS entities (

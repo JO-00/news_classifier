@@ -12,6 +12,7 @@ export function usePipeline() {
   const [error, setError] = useState(null);
 
   const fetchData = useCallback(async () => {
+    console.log('🔄 fetchData CALLED');
     setLoading(true);
     try {
       const [bm25Res, hdbscanRes, aggRes, entitiesRes] = await Promise.all([
@@ -21,50 +22,54 @@ export function usePipeline() {
         fetch('http://localhost:8000/api/v1/visualization/get_entities')
       ]);
 
+      console.log('📡 API Responses status:', {
+        bm25: bm25Res.status,
+        hdbscan: hdbscanRes.status,
+        aggregate: aggRes.status,
+        entities: entitiesRes.status
+      });
+
       const bm25Clusters = await bm25Res.json();
       const hdbscanClusters = await hdbscanRes.json();
       const aggClusters = await aggRes.json();
       const entities = await entitiesRes.json();
 
+      console.log('📦 RAW API DATA:', {
+        bm25Clusters: bm25Clusters,
+        bm25Length: bm25Clusters?.length,
+        bm25IsArray: Array.isArray(bm25Clusters),
+        hdbscanClusters: hdbscanClusters,
+        hdbscanLength: hdbscanClusters?.length,
+        aggClusters: aggClusters,
+        aggLength: aggClusters?.length
+      });
+
       const entitiesList = entities.value || entities || [];
 
+      // ✅ FIX: Use the arrays directly (no .value)
       setData({
         tracks: {
-          bm25: bm25Clusters.value || [],
-          hdbscan: hdbscanClusters.value || [],
-          aggregate: aggClusters.value || []
+          bm25: bm25Clusters,      // ✅ Direct array!
+          hdbscan: hdbscanClusters, // ✅ Direct array!
+          aggregate: aggClusters    // ✅ Direct array!
         },
-        stabilityCurves: [], // Will be fetched per entity
+        stabilityCurves: [],
         entities: entitiesList,
         totalArticles: 0,
         totalChunks: 0
       });
+
+      console.log('✅ AFTER setData - data.tracks:', {
+        bm25: data.tracks.bm25.length,
+        hdbscan: data.tracks.hdbscan.length,
+        aggregate: data.tracks.aggregate.length
+      });
+
       setLoading(false);
     } catch (err) {
-      console.error('Pipeline loading error:', err);
+      console.error('❌ Pipeline loading error:', err);
       setError(err.message);
       setLoading(false);
-    }
-  }, []);
-
-  // ✅ NEW: Fetch stability curves for a specific entity
-  const fetchStabilityCurves = useCallback(async (entityName) => {
-    if (!entityName) return [];
-    
-    try {
-      const response = await fetch(
-        `http://localhost:8000/api/v1/pipeline/metrics/stability?entity=${entityName}`
-      );
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch stability curves');
-      }
-      
-      const data = await response.json();
-      return data || [];
-    } catch (err) {
-      console.error('Failed to fetch stability curves:', err);
-      return [];
     }
   }, []);
 
@@ -72,11 +77,11 @@ export function usePipeline() {
     fetchData();
   }, [fetchData]);
 
-  return { 
-    ...data, 
-    loading, 
-    error, 
-    refetchEntities: fetchData,
-    fetchStabilityCurves // ✅ Export the new function
-  };
+  console.log('🏁 FINAL data from usePipeline:', {
+    bm25Length: data.tracks.bm25.length,
+    hdbscanLength: data.tracks.hdbscan.length,
+    aggregateLength: data.tracks.aggregate.length
+  });
+
+  return { ...data, loading, error, refetchEntities: fetchData };
 }

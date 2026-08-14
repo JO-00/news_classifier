@@ -53,7 +53,7 @@ def select_core_chunks(
 # -----------------------------
 # Pipeline over all articles
 # -----------------------------
-def build_core_corpus(
+async def build_core_corpus(
     articles_to_chunks: Dict[int, List[Chunk]],
     articles: Dict[int, Article],
     percentile: float = 20.0

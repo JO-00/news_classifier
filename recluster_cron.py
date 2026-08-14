@@ -8,7 +8,8 @@ import sys
 import os
 import pickle
 from pathlib import Path
-from load_cache.cache_helpers import save_clusters , trigger_global_reclustering
+from load_cache.cache_helpers import trigger_global_reclustering
+from load_cache.saving import save_clusters
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -71,7 +72,7 @@ def run_reclustering(entity):
             new_chunks=[],
             waiting_chunks=waiting_chunks,
             all_cluster_groups=all_cluster_groups,
-            entity
+            entity = entity
         )
         
         # 4. Save updated clusters
